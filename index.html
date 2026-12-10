@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#141308">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SOTHERMA SAFE — Challenge sécurité</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-shield" viewBox="0 0 24 24">
+    <path d="M12 2.6 4.6 5.7v6c0 4.5 3 8.4 7.4 10.1 4.4-1.7 7.4-5.6 7.4-10.1v-6L12 2.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="m8.7 12.1 2.3 2.3 4.3-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 18.5A2.5 2.5 0 0 1 19.5 21h-15A2.5 2.5 0 0 1 2 18.5v-10A2.5 2.5 0 0 1 4.5 6H8l1.8-2.6h4.4L16 6h3.5A2.5 2.5 0 0 1 22 8.5z"/>
+    <circle cx="12" cy="13" r="4"/>
+  </symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+    <path d="M12 9v4"/><path d="M12 17h.01"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m20 6-11 11-5-5"/>
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+  </symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 12H5"/><path d="m11 18-6-6 6-6"/>
+  </symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9 6 6 6-6 6"/>
+  </symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 20.9 11a2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.5 1z"/>
+  </symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+  </symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/>
+  </symbol>
+  <symbol id="i-worker" viewBox="0 0 120 170">
+    <path d="M30 130h60v14H30z" fill="#0A0900" opacity=".35"/>
+    <path d="M18 168c0-34 19-58 42-58s42 24 42 58z" fill="currentColor"/>
+    <circle cx="60" cy="52" r="22" fill="currentColor"/>
+    <path d="M32 46a28 28 0 0 1 56 0 4 4 0 0 1-4 4H36a4 4 0 0 1-4-4z" fill="currentColor"/>
+    <path d="M60 18v-6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<div id="app">
+
+  <!-- ================= ACCUEIL ================= -->
+  <section class="screen" id="s-idle">
+    <header class="appbar">
+      <span class="logo-mark"><svg><use href="#i-shield"/></svg></span>
+      <div class="appbar-titles">
+        <span class="appbar-title">SOTHERMA SAFE</span>
+        <span class="appbar-sub">Challenge sécurité · Tablette de zone</span>
+      </div>
+      <div class="appbar-actions">
+        <button class="chip" id="btn-zone">
+          <svg><use href="#i-pin"/></svg><span data-zone-name>Atelier embouteillage</span>
+        </button>
+        <span class="time-pill" data-clock>10:28</span>
+        <button class="icon-btn" id="btn-demo" aria-label="Mode démo"><svg><use href="#i-gear"/></svg></button>
+      </div>
+    </header>
+
+    <div class="home">
+      <section class="hero">
+        <span class="clock" data-clock>10:28</span>
+        <span class="date" data-date>mardi 8 décembre</span>
+        <p class="hero-hint"><span class="dot"></span> Touchez l’écran pour commencer</p>
+        <span class="assist-chip" id="kpi-inline">—</span>
+      </section>
+
+      <section class="actions">
+        <button class="action-card filled" id="btn-start">
+          <span class="action-ico"><svg><use href="#i-camera"/></svg></span>
+          <span class="action-body">
+            <span class="action-title">Contrôle EPI</span>
+            <span class="action-sub">Caméra de zone · 3 secondes</span>
+          </span>
+          <span class="action-go"><svg><use href="#i-arrow"/></svg></span>
+        </button>
+
+        <button class="action-card tonal" id="btn-report">
+          <span class="action-ico"><svg><use href="#i-alert"/></svg></span>
+          <span class="action-body">
+            <span class="action-title">Signaler un risque</span>
+            <span class="action-sub">Photo, zone et gravité en 2 touches</span>
+          </span>
+          <span class="action-go"><svg><use href="#i-arrow"/></svg></span>
+        </button>
+      </section>
+
+      <section class="card feed-card">
+        <div class="card-head">
+          <h2 class="title-medium">Aujourd’hui</h2>
+          <button class="text-btn" id="btn-dash">Pilotage HSE</button>
+        </div>
+        <ul class="feed" id="idle-feed"></ul>
+      </section>
+
+      <p class="challenge" id="challenge">
+        <svg><use href="#i-bolt"/></svg> Défi du jour : 1 risque signalé avant 14 h · +20 points
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= IDENTIFICATION ================= -->
+  <section class="screen" id="s-checkin">
+    <header class="appbar">
+      <button class="icon-btn" data-back aria-label="Retour"><svg><use href="#i-back"/></svg></button>
+      <div class="appbar-titles">
+        <span class="appbar-title">Identification</span>
+        <span class="appbar-sub">Zone · <span data-zone-name></span></span>
+      </div>
+      <div class="appbar-actions"><span class="time-pill" data-clock></span></div>
+    </header>
+
+    <div class="split">
+      <section class="card grow">
+        <p class="eyebrow">Étape 1 sur 3</p>
+        <h1 class="headline">Qui êtes-vous ?</h1>
+        <p class="body-text">Touchez votre nom pour démarrer votre contrôle.</p>
+        <div class="people" id="people"></div>
+      </section>
+
+      <section class="card info-card">
+        <span class="info-ico"><svg><use href="#i-camera"/></svg></span>
+        <h2 class="title-large">Contrôle automatique</h2>
+        <p class="body-text">La caméra de la zone vérifie vos EPI en 3 secondes. Pas de téléphone, pas de papier.</p>
+        <ul class="bullets">
+          <li>Vos points sont ajoutés à votre score</li>
+          <li>Le responsable HSE voit les écarts</li>
+          <li>Vos données restent sur la tablette</li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
+  <!-- ================= CONTRÔLE EPI ================= -->
+  <section class="screen" id="s-scan">
+    <header class="appbar">
+      <button class="icon-btn" data-back aria-label="Retour"><svg><use href="#i-back"/></svg></button>
+      <div class="appbar-titles">
+        <span class="appbar-title">Contrôle EPI</span>
+        <span class="appbar-sub">Étape 2 sur 3 · <span data-zone-name></span></span>
+      </div>
+      <div class="appbar-actions"><span class="time-pill" data-clock></span></div>
+    </header>
+
+    <div class="split">
+      <div class="cam">
+        <div class="cam-view">
+          <div class="cam-box"></div>
+          <svg class="worker"><use href="#i-worker"/></svg>
+          <div class="scanline"></div>
+          <div class="cam-tag"><span class="rec"></span> Caméra de zone · simulation</div>
+        </div>
+        <div class="cam-status" id="cam-status">Analyse de votre équipement…</div>
+      </div>
+
+      <section class="card">
+        <p class="eyebrow" id="scan-who">—</p>
+        <h1 class="headline">EPI requis</h1>
+        <ul class="checks" id="checks"></ul>
+        <p class="rule" id="scan-rule"></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ================= RÉSULTAT ================= -->
+  <section class="screen" id="s-result">
+    <div class="result" id="result"></div>
+  </section>
+
+  <!-- ================= SIGNALEMENT ================= -->
+  <section class="screen" id="s-report">
+    <header class="appbar">
+      <button class="icon-btn" data-back aria-label="Retour"><svg><use href="#i-back"/></svg></button>
+      <div class="appbar-titles">
+        <span class="appbar-title">Signaler un risque</span>
+        <span class="appbar-sub">Zone · <span data-zone-name></span></span>
+      </div>
+      <div class="appbar-actions"><span class="time-pill" data-clock></span></div>
+    </header>
+
+    <div class="report-grid">
+      <section class="card">
+        <p class="eyebrow">Étape 1 sur 2</p>
+        <h1 class="headline">Quel risque ?</h1>
+        <div class="cats" id="cats"></div>
+        <p class="eyebrow">Gravité</p>
+        <div class="sev" id="sev"></div>
+        <button class="btn btn-primary wide" id="btn-send">
+          <svg><use href="#i-alert"/></svg> Envoyer le signalement
+        </button>
+      </section>
+
+      <section class="card vertical">
+        <h2 class="title-large">Détection automatique</h2>
+        <div class="meta-row"><span>Zone</span><b data-zone-name></b></div>
+        <div class="meta-row"><span>Heure</span><b data-clock></b></div>
+        <div class="meta-row"><span>Déclaré par</span><b id="report-who">—</b></div>
+        <div class="reward">
+          <b>+30 points</b>
+          <span>Chaque signalement est validé par le responsable HSE.</span>
+        </div>
+        <p class="body-text small">Une alerte part immédiatement. L’action est suivie dans le tableau de pilotage.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ================= PILOTAGE ================= -->
+  <section class="screen scroll" id="s-dash">
+    <header class="appbar">
+      <button class="icon-btn" data-back aria-label="Retour"><svg><use href="#i-back"/></svg></button>
+      <div class="appbar-titles">
+        <span class="appbar-title">Pilotage HSE</span>
+        <span class="appbar-sub">Aujourd’hui</span>
+      </div>
+      <div class="appbar-actions"><span class="time-pill" data-clock></span></div>
+    </header>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="dash-cols">
+      <section class="card">
+        <div class="card-head"><h2 class="title-medium">Signalements</h2></div>
+        <ul class="tickets" id="tickets"></ul>
+      </section>
+      <section class="card">
+        <h2 class="title-medium">Conformité par zone</h2>
+        <div class="zonebars" id="zonebars"></div>
+        <h2 class="title-medium" style="margin-top:8px">Classement</h2>
+        <ol class="lb" id="lb"></ol>
+      </section>
+    </div>
+  </section>
+
+</div>
+
+<div class="scrim" id="demo">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 class="title-large">Mode démo</h2>
+      <button class="icon-btn" id="demo-close" aria-label="Fermer"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <p class="eyebrow">Zone de la tablette</p>
+    <div class="opts" id="demo-zones"></div>
+    <p class="eyebrow">Résultat caméra</p>
+    <div class="opts" id="demo-cam">
+      <button data-cam="ok">Conforme</button>
+      <button data-cam="fail">Non conforme</button>
+    </div>
+    <button class="link danger" id="demo-reset">Réinitialiser les données de démo</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

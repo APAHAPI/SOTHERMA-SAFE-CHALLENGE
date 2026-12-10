@@ -1,0 +1,15 @@
+{
+  "name": "SOTHERMA SAFE — Challenge sécurité",
+  "short_name": "SAFE",
+  "description": "Borne tablette de signalement et de contrôle EPI.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#141308",
+  "theme_color": "#141308",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
