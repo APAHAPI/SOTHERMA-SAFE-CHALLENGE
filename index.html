@@ -48,6 +48,9 @@
   <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/>
   </symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 5.5v15"/><path d="M9 8h7"/><path d="M9 12h5"/>
+  </symbol>
   <symbol id="i-worker" viewBox="0 0 120 170">
     <path d="M30 130h60v14H30z" fill="#0A0900" opacity=".35"/>
     <path d="M18 168c0-34 19-58 42-58s42 24 42 58z" fill="currentColor"/>
@@ -107,7 +110,10 @@
       <section class="card feed-card">
         <div class="card-head">
           <h2 class="title-medium">Aujourd’hui</h2>
-          <button class="text-btn" id="btn-dash">Pilotage HSE</button>
+          <div class="head-actions">
+            <button class="text-btn" id="btn-form">Formation flash</button>
+            <button class="text-btn" id="btn-dash">Pilotage HSE</button>
+          </div>
         </div>
         <ul class="feed" id="idle-feed"></ul>
       </section>
@@ -223,6 +229,49 @@
     </div>
   </section>
 
+  <!-- ================= FORMATION FLASH ================= -->
+  <section class="screen" id="s-form">
+    <header class="appbar">
+      <button class="icon-btn" data-back aria-label="Retour"><svg><use href="#i-back"/></svg></button>
+      <div class="appbar-titles">
+        <span class="appbar-title">Formation flash</span>
+        <span class="appbar-sub">Auto-formation · <span data-zone-name></span></span>
+      </div>
+      <div class="appbar-actions"><span class="time-pill" data-clock></span></div>
+    </header>
+
+    <div class="form-grid">
+      <section class="card">
+        <div class="form-body">
+          <p class="eyebrow">Étape 1 sur 2 · Vidéo et QCM</p>
+          <h1 class="headline" id="form-title">—</h1>
+          <div class="sim-video">
+            <span class="sim-tag"><i class="rec"></i> Simulation</span>
+            <svg class="sim-worker"><use href="#i-worker"/></svg>
+            <span class="sim-impact"></span>
+            <p id="form-video-text">—</p>
+          </div>
+          <p class="body-text" id="form-why-text">—</p>
+          <div class="quiz" id="quiz"></div>
+        </div>
+        <button class="btn btn-primary wide" id="btn-quiz">Valider mes réponses</button>
+      </section>
+
+      <section class="card vertical">
+        <p class="eyebrow">Apprenant</p>
+        <h2 class="title-large" id="form-who">—</h2>
+        <div class="meta-row"><span>Déclencheur</span><b id="form-why">—</b></div>
+        <div class="meta-row"><span>Module</span><b id="form-ppe">—</b></div>
+        <div class="meta-row"><span>QCM</span><b id="form-count">—</b></div>
+        <div class="reward">
+          <b>+50 points</b>
+          <span>Formation validée = 50 points. Le responsable HSE voit la progression par ouvrier.</span>
+        </div>
+        <p class="body-text small">La formation se déclenche après 3 non-conformités. Elle est personnelle et reste sur la tablette.</p>
+      </section>
+    </div>
+  </section>
+
   <!-- ================= PILOTAGE ================= -->
   <section class="screen scroll" id="s-dash">
     <header class="appbar">
@@ -248,6 +297,15 @@
         <ol class="lb" id="lb"></ol>
       </section>
     </div>
+
+    <section class="card train-card">
+      <div class="card-head">
+        <h2 class="title-medium">Formation et prévention</h2>
+        <span class="eyebrow">3 écarts = formation flash</span>
+      </div>
+      <ul class="tickets" id="train-list"></ul>
+      <div class="insight" id="train-insight"></div>
+    </section>
   </section>
 
 </div>
@@ -265,7 +323,8 @@
       <button data-cam="ok">Conforme</button>
       <button data-cam="fail">Non conforme</button>
     </div>
-    <button class="link danger" id="demo-reset">Réinitialiser les données de démo</button>
+    <button class="link" id="demo-reset">Réinitialiser les données de démo</button>
+    <a class="link demo-link" href="camera/index.html">Système caméra · casque et zone (page séparée)</a>
   </div>
 </div>
 

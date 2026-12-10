@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#141308">
+<meta name="color-scheme" content="dark">
+<title>SOTHERMA SAFE — Détection caméra</title>
+<link rel="stylesheet" href="camera.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 12H5"/><path d="m11 18-6-6 6-6"/>
+  </symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 18.5A2.5 2.5 0 0 1 19.5 21h-15A2.5 2.5 0 0 1 2 18.5v-10A2.5 2.5 0 0 1 4.5 6H8l1.8-2.6h4.4L16 6h3.5A2.5 2.5 0 0 1 22 8.5z"/>
+    <circle cx="12" cy="13" r="4"/>
+  </symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+  </symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+    <path d="M12 9v4"/><path d="M12 17h.01"/>
+  </symbol>
+  <symbol id="i-worker" viewBox="0 0 120 170">
+    <path d="M18 168c0-34 19-58 42-58s42 24 42 58z" fill="currentColor"/>
+    <circle cx="60" cy="52" r="22" fill="currentColor"/>
+    <path d="M32 46a28 28 0 0 1 56 0 4 4 0 0 1-4 4H36a4 4 0 0 1-4-4z" fill="currentColor"/>
+  </symbol>
+</svg>
+
+<header class="bar">
+  <a class="icon-btn" href="../index.html" aria-label="Retour à l’application"><svg><use href="#i-back"/></svg></a>
+  <div class="titles">
+    <span class="t">Détection caméra</span>
+    <span class="s">Casque · hitbox · localisation de zone</span>
+  </div>
+  <div class="actions">
+    <span class="pill" id="clock">10:28</span>
+  </div>
+</header>
+
+<main class="grid">
+  <section class="left">
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted autoplay></video>
+
+      <div class="sim" id="sim">
+        <div class="sim-person">
+          <svg class="worker" viewBox="0 0 120 170"><use href="#i-worker"/></svg>
+          <span class="sim-head" id="sim-head"><i class="sim-helmet"></i></span>
+        </div>
+      </div>
+
+      <canvas id="overlay"></canvas>
+
+      <div class="hud">
+        <span class="hud-pill" id="cam-state"><i class="dot"></i> Simulation</span>
+        <span class="hud-pill" id="fps">— im/s</span>
+      </div>
+
+      <div class="verdict ok" id="verdict">Casque détecté</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="btn-cam">Activer la caméra</button>
+      <button class="btn ghost" id="btn-sim">Mode simulation</button>
+      <div class="seg" id="sim-set">
+        <button data-helmet="1" class="sel">Avec casque</button>
+        <button data-helmet="0">Sans casque</button>
+      </div>
+      <button class="btn ghost" id="btn-cal">Calibrer</button>
+    </div>
+
+    <p class="foot">
+      Page séparée du prototype. En mode simulation, la hitbox suit la silhouette.
+      En mode caméra, la zone de tête est analysée par couleur (heuristique) : ce n’est pas un réseau de neurones.
+    </p>
+  </section>
+
+  <aside class="panels">
+    <section class="card">
+      <div class="card-head"><h2>Détection du casque</h2><span class="chipc ok" id="d-state">Conforme</span></div>
+      <div class="big ok" id="d-verdict">Casque</div>
+      <div class="meter"><i id="d-meter"></i></div>
+      <div class="kv"><span>Tête dans la hitbox</span><b id="d-face">Oui</b></div>
+      <div class="kv"><span>Confiance</span><b id="d-conf">—</b></div>
+      <div class="kv"><span>Surface casque mesurée</span><b id="d-ratio">—</b></div>
+      <label class="slider">Seuil de détection <b id="d-thr">22 %</b>
+        <input id="thr" type="range" min="5" max="60" value="22">
+      </label>
+      <p class="note" id="d-note">La hitbox verte autour de la tête indique un casque détecté.</p>
+    </section>
+
+    <section class="card" id="geo-card">
+      <div class="card-head"><h2>Localisation de zone</h2><span class="chipc ok" id="g-state">Dans la zone</span></div>
+
+      <div class="warn" id="warn">
+        <svg><use href="#i-alert"/></svg>
+        <span><b>Déplacement hors zone</b>Le responsable HSE reçoit une alerte.</span>
+      </div>
+
+      <div class="kv"><span>Distance / rayon</span><b><span id="g-dist">0 m</span> / <span id="g-rad">60 m</span></b></div>
+      <div class="meter"><i id="g-meter"></i></div>
+
+      <label class="slider">Déplacement simulé <b id="g-siml">0 m</b>
+        <input id="sim-move" type="range" min="0" max="140" value="0">
+      </label>
+      <button class="btn ghost" id="btn-move">Simuler un déplacement hors zone</button>
+
+      <label class="slider">Rayon autorisé <b id="g-radl">60 m</b>
+        <input id="rad" type="range" min="15" max="150" value="60">
+      </label>
+
+      <div class="row">
+        <button class="btn ghost" id="btn-anchor">Ancrer ici</button>
+        <button class="btn ghost" id="btn-gps">Suivre le GPS</button>
+      </div>
+      <p class="note" id="gps-state">GPS arrêté · position simulée</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Journal</h2><button class="link" id="btn-clear">Effacer</button></div>
+      <ul class="log" id="log"></ul>
+    </section>
+  </aside>
+</main>
+
+<script src="camera.js"></script>
+</body>
+</html>

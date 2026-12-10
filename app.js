@@ -40,6 +40,58 @@ const SEV = [
   { id:'Élevé',  c:'high' }
 ];
 
+/* seuil de déclenchement de l'auto-formation (écarts cumulés) */
+const TRAIN_AT = 3;
+
+const MODULES = {
+  casque:{
+    title:'Le casque qui sauve',
+    video:'Simulation : un outil tombe de 3 m. Sans casque, le choc est direct. Avec casque, la force est répartie.',
+    why:'Le casque se met avant d’entrer en zone et la jugulaire se fixe avant de marcher. Un casque choqué se remplace.',
+    quiz:[
+      { q:'Un outil tombe de 3 mètres. Que fait le casque ?', a:['Il arrête l’objet','Il répartit le choc sur la tête','Il protège seulement du bruit'], ok:1 },
+      { q:'Quand fixez-vous la jugulaire ?', a:['Jamais, c’est plus confortable','Toujours, avant d’entrer en zone','Seulement en hauteur'], ok:1 },
+      { q:'Votre casque a reçu un choc fort. Vous…', a:['Continuez avec le même casque','Le montrez au HSE et le remplacez','Le rangez pour le prochain poste'], ok:1 }
+    ]
+  },
+  gilet:{
+    title:'Voir et être vu',
+    video:'Simulation : un chariot recule. Le conducteur ne voit que les silhouettes claires et réfléchissantes.',
+    why:'Le gilet réfléchissant rend visible à 100 m. Un gilet déchiré ou sale ne renvoie plus la lumière.',
+    quiz:[
+      { q:'Le gilet réfléchissant sert à…', a:['Être vu par les conducteurs d’engins','Tenir chaud','Protéger des produits chimiques'], ok:0 },
+      { q:'Un gilet déchiré…', a:['Reste conforme','Se remplace tout de suite','Se porte sous la veste'], ok:1 }
+    ]
+  },
+  chaussures:{
+    title:'Les pieds d’abord',
+    video:'Simulation : une palette glisse du chariot. La coque de sécurité bloque le choc sur les orteils.',
+    why:'La coque protège des chutes d’objets et la semelle anti-dérapante protège des sols mouillés.',
+    quiz:[
+      { q:'Les chaussures de sécurité protègent contre…', a:['La chute d’objets et la glissade','Le froid seulement','La poussière'], ok:0 },
+      { q:'La semelle est usée. Vous…', a:['Attendez la fin du mois','Demandez un remplacement','Ajoutez une semelle fine'], ok:1 }
+    ]
+  },
+  lunettes:{
+    title:'Protéger les yeux',
+    video:'Simulation : une projection part de la ligne. Les lunettes arrêtent les éclats avant l’œil.',
+    why:'Les projections vont vite et ne préviennent pas. Les lunettes de zone se portent par-dessus les lunettes de vue.',
+    quiz:[
+      { q:'Les lunettes de protection servent contre…', a:['Le soleil seulement','Les projections et la poussière','Le bruit'], ok:1 },
+      { q:'Vous portez des lunettes de vue. Vous…', a:['Enlevez toute protection','Portez une protection adaptée par-dessus ou sur mesure','Ne portez rien'], ok:1 }
+    ]
+  },
+  gants:{
+    title:'La bonne paire',
+    video:'Simulation : une tôle coupe. Le gant anti-coupure arrête la lame, la main reste intacte.',
+    why:'Le gant se choisit selon le risque : coupure, chaleur ou produit chimique. Un gant troué ne protège plus.',
+    quiz:[
+      { q:'Avant de choisir des gants, il faut…', a:['Connaître le risque (coupure, chimique)','Prendre la plus grande taille','Prendre n’importe quelle paire'], ok:0 },
+      { q:'Un gant troué…', a:['Se garde pour les petites tâches','Se remplace tout de suite','Se répare avec du ruban'], ok:1 }
+    ]
+  }
+};
+
 /* ===================== état ===================== */
 const KEY = 'sotherma-safe-v1';
 
@@ -57,6 +109,13 @@ function seed(){
       '1093':{ name:'Youssef Amrani', pts:120 },
       '1108':{ name:'Nadia Ouchen',   pts:95  },
       '1121':{ name:'Réda Bakkali',   pts:80  }
+    },
+    fails:{
+      '1042':{ count:3, byPpe:{ casque:2, gilet:1 } },
+      '1121':{ count:1, byPpe:{ chaussures:1 } }
+    },
+    formations:{
+      '1077':{ module:'gilet', title:'Voir et être vu', score:2, total:2, at:'08:05' }
     },
     reports:[
       { id:'S-014', cat:'Fuite / sol glissant', zone:'emb', sev:'Élevé', at:'09:12', status:'À traiter' },
@@ -125,7 +184,7 @@ function rankOf(id){
 }
 
 /* ===================== navigation ===================== */
-const SCREENS = ['idle','checkin','scan','result','report','dash'];
+const SCREENS = ['idle','checkin','scan','result','report','form','dash'];
 let current = 'idle';
 let scanTimers = [];
 
@@ -146,6 +205,7 @@ function go(id){
   if(id === 'idle') renderIdle();
   if(id === 'dash') renderDash();
   if(id === 'report') renderReport();
+  if(id === 'form') renderForm();
   resetIdleTimer();
 }
 
@@ -175,11 +235,16 @@ function renderIdle(){
   $('#kpi-inline').textContent =
     `${state.stats.checks} contrôles · ${conformRate()} % conformes`;
 
+  const need = PEOPLE.filter(p => trainingStatus(p).state === 'need').length;
+
   const feed = [
     `<b>${state.stats.checks}</b> contrôles EPI aujourd’hui · <b>${conformRate()} %</b> conformes`,
     open
       ? `<b>${open}</b> signalement${open > 1 ? 's' : ''} en attente de traitement`
       : 'Aucun signalement en attente',
+    need
+      ? `<b>${need}</b> ouvrier${need > 1 ? 's' : ''} en attente de formation`
+      : 'Aucune formation en attente',
     state.zoneConf[state.zone] < 80
       ? `Zone fragile : ${state.zoneConf[state.zone]} % de conformité cette semaine`
       : `Bon réflexe : ${state.zoneConf[state.zone]} % de conformité cette semaine`
@@ -258,6 +323,11 @@ function finishScan(failKey){
       cat:'EPI manquant — ' + PPE[failKey],
       zone:z.id, sev:'Moyen', at:nowTime(), status:'À traiter', by:w.id
     });
+    if(w.id && w.id !== '0000'){
+      const f = state.fails[w.id] || (state.fails[w.id] = { count:0, byPpe:{} });
+      f.count += 1;
+      f.byPpe[failKey] = (f.byPpe[failKey] || 0) + 1;
+    }
     state.streak = 0;
     save();
     showFail(failKey);
@@ -294,6 +364,8 @@ function showPass(pts){
 
 function showFail(failKey){
   const z = currentZone();
+  const needTraining = state.worker && state.worker.id !== '0000' &&
+    trainingStatus(state.worker).state === 'need';
 
   $('#result').className = 'result fail';
   $('#result').innerHTML = `
@@ -305,17 +377,24 @@ function showFail(failKey){
       ${z.ppe.map(k => `<span class="pill${k === failKey ? ' bad' : ''}">${PPE[k]}</span>`).join('')}
     </div>
     <p class="muted small">Non-conformité enregistrée. Le responsable HSE est prévenu.</p>
+    ${needTraining && state.worker
+      ? `<p class="train-hint">${state.fails[state.worker.id].count} écarts ce mois : une formation flash est requise.</p>`
+      : ''}
     <div class="actions">
       <div class="row">
         <button class="btn btn-primary" id="btn-fix">Je corrige</button>
         <button class="btn btn-ghost" id="btn-signal">Signaler</button>
       </div>
+      ${needTraining && state.worker
+        ? `<button class="btn btn-ghost" id="btn-train">Formation flash · ${esc(moduleFor(state.worker).ppe)}</button>`
+        : ''}
       <button class="link" id="btn-quit">Terminer sans points</button>
     </div>`;
 
   $('#btn-fix').onclick = () => { state.cam = 'ok'; save(); go('scan'); startScan(); };
   $('#btn-signal').onclick = () => go('report');
   $('#btn-quit').onclick = () => go('idle');
+  if($('#btn-train')) $('#btn-train').onclick = () => openForm(state.worker.id);
 }
 
 /* ===================== signalement ===================== */
@@ -375,28 +454,152 @@ function sendReport(){
   go('result');
 }
 
+/* ===================== formation flash ===================== */
+let formState = null;
+
+function moduleFor(person){
+  const f = person && state.fails[person.id];
+  let key = null;
+  if(f && f.byPpe){
+    key = Object.keys(f.byPpe).sort((a, b) => f.byPpe[b] - f.byPpe[a])[0] || null;
+  }
+  if(!key || !MODULES[key]) key = currentZone().ppe[0];
+  return Object.assign({ id:key, ppe:PPE[key] }, MODULES[key] || MODULES.casque);
+}
+
+function trainingStatus(person){
+  const done = state.formations[person.id];
+  if(done) return { state:'done', label:'Formé' };
+  const f = state.fails[person.id];
+  const n = f ? f.count : 0;
+  if(n >= TRAIN_AT) return { state:'need', label:'Formation requise' };
+  return { state:'ok', label: n ? n + ' écart' + (n > 1 ? 's' : '') : 'Aucun écart' };
+}
+
+function openForm(id){
+  const person = PEOPLE.find(p => p.id === id) || state.worker || PEOPLE[0];
+  formState = { worker:person, module:moduleFor(person), answers:{} };
+  state.worker = person;
+  save();
+  go('form');
+}
+
+function renderForm(){
+  if(!formState){
+    const p = state.worker || PEOPLE[0];
+    formState = { worker:p, module:moduleFor(p), answers:{} };
+  }
+  const { worker, module } = formState;
+  const f = state.fails[worker.id];
+  const done = state.formations[worker.id];
+
+  $('#form-title').textContent = module.title;
+  $('#form-video-text').textContent = module.video;
+  $('#form-why-text').textContent = module.why;
+  $('#form-who').textContent = worker.name + ' · ' + worker.id;
+  $('#form-why').textContent = done ? 'Déjà formé à ' + done.at
+    : f && f.count >= TRAIN_AT ? f.count + ' non-conformités ce mois'
+    : f && f.count ? f.count + ' non-conformité' + (f.count > 1 ? 's' : '')
+    : 'Prévention';
+  $('#form-ppe').textContent = PPE[module.id];
+  $('#form-count').textContent = module.quiz.length + ' questions';
+  renderQuiz();
+}
+
+function renderQuiz(){
+  const { module, answers } = formState;
+  $('#quiz').innerHTML = module.quiz.map((q, qi) => `
+    <div class="q">
+      <p class="q-txt"><b>${qi + 1}.</b> ${esc(q.q)}</p>
+      <div class="q-opts">
+        ${q.a.map((a, oi) => `<button class="q-opt${answers[qi] === oi ? ' sel' : ''}" data-q="${qi}" data-o="${oi}">${esc(a)}</button>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function submitQuiz(){
+  if(!formState) return;
+  const qs = formState.module.quiz;
+  if(qs.some((q, i) => formState.answers[i] == null)){ toast('Répondez à toutes les questions'); return; }
+
+  const ok = qs.reduce((n, q, i) => n + (formState.answers[i] === q.ok ? 1 : 0), 0);
+  const pass = ok >= Math.ceil(qs.length * 0.66);
+  const w = formState.worker;
+
+  if(pass){
+    state.formations[w.id] = { module:formState.module.id, title:formState.module.title, score:ok, total:qs.length, at:nowTime() };
+    addPoints(w, 50);
+    save();
+  }
+  showFormResult(pass, ok, qs.length);
+}
+
+function showFormResult(pass, ok, total){
+  const { worker, module } = formState;
+  $('#result').className = 'result ' + (pass ? 'pass' : 'fail');
+  $('#result').innerHTML = `
+    <div class="badge-ico"><svg><use href="#${pass ? 'i-check' : 'i-x'}"/></svg></div>
+    <p class="eyebrow">${pass ? 'Formation validée' : 'QCM à revoir'} · ${nowTime()}</p>
+    <h1>${pass ? 'Module terminé' : 'Pas encore'}</h1>
+    <p class="muted">${esc(worker.name)} · ${esc(module.title)}</p>
+    <div class="score-ring">${ok}<span>/${total}</span></div>
+    ${pass
+      ? `<div class="pts">+50 points</div><p class="muted small">La formation est enregistrée. Le responsable HSE la voit dans le pilotage.</p>`
+      : `<p class="muted small">Il faut ${Math.ceil(total * 0.66)} bonnes réponses. Relisez le module et réessayez.</p>`}
+    <div class="actions">
+      ${pass
+        ? `<button class="btn btn-primary" id="btn-done">Terminer</button><button class="link" id="btn-dash2">Voir le pilotage HSE</button>`
+        : `<button class="btn btn-primary" id="btn-again">Réessayer</button><button class="link" id="btn-quit2">Plus tard</button>`}
+    </div>`;
+  go('result');
+  if(pass){
+    $('#btn-done').onclick = () => go('idle');
+    $('#btn-dash2').onclick = () => go('dash');
+  }else{
+    $('#btn-again').onclick = () => { formState.answers = {}; go('form'); };
+    $('#btn-quit2').onclick = () => go('idle');
+  }
+}
+
 /* ===================== pilotage ===================== */
+function markDone(id, reopen){
+  const r = state.reports.find(x => x.id === id);
+  if(!r) return;
+  r.status = reopen ? 'À traiter' : 'Traité';
+  if(reopen) delete r.doneAt;
+  else r.doneAt = nowTime();
+  save();
+  renderDash();
+  renderIdle();
+  toast(reopen ? 'Signalement ' + id + ' rouvert' : 'Signalement ' + id + ' traité · boucle fermée');
+}
+
 function renderDash(){
   const open = state.reports.filter(r => r.status !== 'Traité').length;
+  const formed = Object.keys(state.formations).length;
 
   $('#kpis').innerHTML = [
     { v:state.stats.checks, l:'Contrôles' },
     { v:conformRate() + ' %', l:'Conformité' },
     { v:open, l:'Signalements ouverts' },
-    { v:Object.keys(state.scores).length, l:'Participants' }
+    { v:formed + ' / ' + PEOPLE.length, l:'Formations validées' }
   ].map(k => `<div class="kpi"><div class="v">${k.v}</div><div class="l">${k.l}</div></div>`).join('');
 
   const cls = { 'À traiter':'open', 'En cours':'work', 'Traité':'done' };
 
   $('#tickets').innerHTML = state.reports.slice(0, 8).map(r => {
-    const color = r.sev === 'Élevé' ? 'var(--red)' : r.sev === 'Moyen' ? '#F0A93A' : 'var(--green)';
+    const color = r.sev === 'Élevé' ? 'var(--error)' : r.sev === 'Moyen' ? '#F0A93A' : 'var(--ok)';
+    const done = r.status === 'Traité';
     return `<li class="ticket">
       <span class="sevdot" style="background:${color}"></span>
       <span class="t-main">
         <span class="t-cat">${esc(r.cat)}</span>
-        <span class="t-sub">${r.id} · ${esc(zoneName(r.zone))} · ${r.at}</span>
+        <span class="t-sub">${r.id} · ${esc(zoneName(r.zone))} · ${r.at}${done && r.doneAt ? ' → traité à ' + r.doneAt : ''}</span>
       </span>
       <span class="tag ${cls[r.status] || 'open'}">${r.status}</span>
+      ${done
+        ? `<button class="treat quiet" data-reopen="${r.id}">Rouvrir</button>`
+        : `<button class="treat" data-done="${r.id}">Traiter</button>`}
     </li>`;
   }).join('') || '<li class="t-sub">Aucun signalement.</li>';
 
@@ -416,6 +619,33 @@ function renderDash(){
       <span class="nm">${esc(r.name)}</span>
       <span class="pt">${r.pts}</span>
     </li>`).join('');
+
+  /* formation : écarts par ouvrier et priorité du mois */
+  $('#train-list').innerHTML = PEOPLE.map(p => {
+    const st = trainingStatus(p);
+    const f = state.fails[p.id];
+    const done = state.formations[p.id];
+    const sub = done
+      ? 'Formé à ' + done.at + ' · QCM ' + done.score + '/' + done.total
+      : (f && f.count ? f.count + ' écart' + (f.count > 1 ? 's' : '') + ' · module ' + moduleFor(p).ppe : 'Aucun écart ce mois');
+    return `<li class="train">
+      <span class="avatar sm">${p.name.split(' ').map(x => x[0]).join('')}</span>
+      <span class="t-main">
+        <span class="t-cat">${esc(p.name)}</span>
+        <span class="t-sub">${esc(sub)}</span>
+      </span>
+      <span class="tag ${st.state === 'need' ? 'open' : st.state === 'done' ? 'done' : 'plain'}">${st.label}</span>
+      ${st.state === 'need' ? `<button class="treat" data-form="${p.id}">Lancer</button>` : ''}
+    </li>`;
+  }).join('');
+
+  const byPpe = {};
+  Object.values(state.fails).forEach(f =>
+    Object.entries(f.byPpe || {}).forEach(([k, v]) => { byPpe[k] = (byPpe[k] || 0) + v; }));
+  const top = Object.entries(byPpe).sort((a, b) => b[1] - a[1])[0];
+  $('#train-insight').innerHTML = top
+    ? `<b>Priorité du mois : ${PPE[top[0]]}</b><span>${top[1]} non-conformité${top[1] > 1 ? 's' : ''} sur ce thème. Programmez une sensibilisation en début de poste et dans l’auto-formation.</span>`
+    : `<b>Aucune priorité</b><span>Les écarts sont faibles ce mois. Continuez les contrôles de zone.</span>`;
 }
 
 /* ===================== mode démo ===================== */
@@ -457,6 +687,28 @@ function wire(){
   $('#btn-start').onclick  = () => { go('checkin'); renderPeople(); };
   $('#btn-report').onclick = () => go('report');
   $('#btn-dash').onclick   = () => go('dash');
+  $('#btn-form').onclick   = () => openForm(state.worker && state.worker.id);
+
+  $('#quiz').addEventListener('click', e => {
+    const b = e.target.closest('[data-q]');
+    if(!b || !formState) return;
+    formState.answers[b.dataset.q] = Number(b.dataset.o);
+    $$('#quiz .q').forEach((q, qi) =>
+      $$('.q-opt', q).forEach(o => o.classList.toggle('sel', formState.answers[qi] === Number(o.dataset.o))));
+  });
+  $('#btn-quiz').onclick = submitQuiz;
+
+  $('#tickets').addEventListener('click', e => {
+    const done = e.target.closest('[data-done]');
+    const again = e.target.closest('[data-reopen]');
+    if(done) markDone(done.dataset.done, false);
+    if(again) markDone(again.dataset.reopen, true);
+  });
+
+  $('#train-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-form]');
+    if(b) openForm(b.dataset.form);
+  });
 
   $('#btn-zone').onclick = () => {
     const i = ZONES.findIndex(z => z.id === state.zone);
