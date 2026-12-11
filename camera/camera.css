@@ -66,20 +66,29 @@ button{font-family:inherit;color:inherit}
 .stage.bad{border-color:rgba(255,180,171,.6)}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
 body.cam video{display:block}
-body.cam #sim{display:none}
-canvas{position:absolute;inset:0;z-index:3;pointer-events:none}
 
-.sim{position:absolute;inset:0;display:grid;place-items:center}
-.sim-person{position:relative;width:min(46%,240px);aspect-ratio:120/170}
-.worker{width:100%;height:100%;color:rgba(232,227,212,.22)}
-.sim-head{position:absolute;left:26%;top:8%;width:48%;height:39%}
-.sim-helmet{
-  position:absolute;left:7%;top:0;width:86%;height:52%;
-  border-radius:52% 52% 12% 12%;
-  background:linear-gradient(180deg,#FFD85E,#E7AC16);
-  box-shadow:0 4px 14px rgba(0,0,0,.35);transition:opacity .2s;
+/* ---------- attente de la caméra ---------- */
+.stage-empty{
+  position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:5px;text-align:center;color:var(--on-surface-variant);padding:20px;
 }
-.sim-head.off .sim-helmet{opacity:0}
+.stage-empty svg{width:44px;height:44px;opacity:.75;margin-bottom:4px}
+.stage-empty b{font-size:16px;font-weight:500;color:var(--on-surface)}
+.stage-empty span{font-size:12.5px}
+.stage.live .stage-empty{display:none}
+
+/* ---------- cadre de tête réglable ---------- */
+.headbox{
+  --hb:#8FDA9C;
+  position:absolute;z-index:4;border:2px solid var(--hb);border-radius:8px;
+  pointer-events:none;
+}
+.headbox[hidden]{display:none}
+.headbox.bad{--hb:#FFB4AB}
+.hb-label{
+  position:absolute;left:4px;top:4px;padding:3px 8px;border-radius:6px;
+  background:var(--hb);color:#141308;font-size:11px;font-weight:500;white-space:nowrap;
+}
 
 .hud{position:absolute;left:14px;right:14px;top:12px;z-index:4;display:flex;justify-content:space-between;gap:10px}
 .hud-pill{
@@ -91,9 +100,10 @@ canvas{position:absolute;inset:0;z-index:3;pointer-events:none}
 .hud-pill .dot.ok{background:var(--ok)}
 
 .verdict{
-  position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;
+  position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;
   font-size:12px;font-weight:500;letter-spacing:1px;text-transform:uppercase;
   padding:8px 16px;border-radius:var(--full);white-space:nowrap;
+  background:rgba(20,19,8,.72);color:var(--on-surface-variant);
 }
 .verdict.ok{background:rgba(143,218,156,.16);color:#A9EFB6;border:1px solid rgba(143,218,156,.4)}
 .verdict.bad{background:rgba(255,180,171,.16);color:#FFC6C0;border:1px solid rgba(255,180,171,.45)}
@@ -109,15 +119,6 @@ canvas{position:absolute;inset:0;z-index:3;pointer-events:none}
 .btn.ghost{background:var(--sc-high);color:var(--primary)}
 .btn:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.45;cursor:default}
-
-.seg{display:flex;border:1px solid var(--outline-variant);border-radius:var(--full);overflow:hidden;margin-left:auto}
-.seg.off{opacity:.4;pointer-events:none}
-.seg button{
-  border:0;background:transparent;color:var(--on-surface);padding:0 18px;min-height:48px;
-  font:inherit;font-size:13px;font-weight:500;cursor:pointer;
-}
-.seg button + button{border-left:1px solid var(--outline-variant)}
-.seg button.sel{background:var(--primary-container);color:var(--on-primary-container)}
 
 .foot{font-size:11.5px;line-height:1.5;color:var(--on-surface-variant);padding:2px 4px}
 
@@ -181,6 +182,4 @@ canvas{position:absolute;inset:0;z-index:3;pointer-events:none}
   .grid{grid-template-columns:1fr}
   .stage{height:auto;aspect-ratio:4/3}
   .s{display:none}
-  .seg{margin-left:0;width:100%}
-  .seg button{flex:1}
 }

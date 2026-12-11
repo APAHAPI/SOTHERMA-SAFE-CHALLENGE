@@ -1,29 +1,43 @@
 'use strict';
 
 /* =====================================================================
-   SOTHERMA SAFE — système de détection (page séparée)
-   1. Casque : hitbox sur la tête + mesure de couleur (heuristique)
-   2. Zone   : position GPS ou simulée, alerte si sortie du rayon
+   SOTHERMA SAFE — détection caméra (page séparée)
+   1. Objet   : modèle AI local (YOLO11n PPE, ONNX) — pas de règle de couleur
+   2. Casque  : classe « Casque » / « Sans casque » / « Personne »
+   3. Zone    : position GPS ou simulée, alerte si sortie du rayon
    ===================================================================== */
 
 const $  = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
 const stage   = $('#stage');
 const video   = $('#video');
-const canvas  = $('#overlay');
-const ctx     = canvas.getContext('2d');
-const simHead = $('#sim-head');
+const headbox = $('#headbox');
+const hbLabel = $('#hb-label');
 
-/* --- détection --- */
-let mode = 'sim';                 // 'sim' | 'cam'
-let simHelmet = true;             // scène simulée
-let thr = 0.22;                   // seuil de surface casque
-let lastRatio = 0;
-let helmet = true;
-let confidence = 0.9;
-let faceState = 'yes';            // 'yes' | 'no' | 'na'
-let frames = 0, fpsT = 0;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mix = (a, b, k) => a + (b - a) * k;
+
+/* --- caméra --- */
+let stream = null;
+let camToken = 0;              // annule une demande de caméra restée sans réponse
+const CAM_TIMEOUT = 12000;
+let camReady = false;
+
+/* --- détection AI --- */
+let conf = 0.35;               // seuil de confiance du modèle
+const DETECT_EVERY = 220;      // ms entre deux analyses
+const HOLD = 1500;             // garde le dernier résultat si le modèle ne voit rien
+
+let pick = null;               // meilleure détection utile
+let pickAt = 0;
+let verdict = null;            // true = casque
+let pendingCls = null, pendingN = 0;
+let scoreSm = null;
+let boxSm = null;
+let busy = false;
+let detectAt = 0;
+let runs = 0, runT = 0;
+let frames = 0, fpsT = 0, lastFrame = 0;
 
 /* --- position --- */
 let radius = 60;
@@ -36,7 +50,6 @@ let wasOut = false;
 let out = false;
 
 const events = [];
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function nowTime(){
   return new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
@@ -54,224 +67,242 @@ function renderLog(){
     : '<li><span>Aucun événement.</span></li>';
 }
 
-/* ===================== géométrie ===================== */
-function sizeCanvas(){
-  const w = stage.clientWidth, h = stage.clientHeight;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
-  if(canvas.width !== cw || canvas.height !== ch){ canvas.width = cw; canvas.height = ch; }
-  canvas.style.width = w + 'px';
-  canvas.style.height = h + 'px';
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+/* ===================== modèle AI ===================== */
+function loadModel(){
+  $('#cam-state').innerHTML = '<i class="dot"></i> Chargement du modèle AI…';
+  log('Chargement du modèle AI (local)…', '');
+  AI.load()
+    .then(() => {
+      log('Modèle AI prêt · YOLO11n PPE', 'ok');
+      $('#cam-state').innerHTML = '<i class="dot ok"></i> Modèle AI prêt';
+      paintDetection();
+    })
+    .catch(err => {
+      log('Modèle AI non chargé (' + (err && err.message || 'erreur') + ')', 'bad');
+      $('#cam-state').innerHTML = '<i class="dot bad"></i> Modèle AI absent';
+      paintDetection();
+    });
 }
 
-function fitRect(vw, vh){
+/* ===================== cadre ===================== */
+function positionBox(){
+  if(!camReady || !boxSm){ headbox.hidden = true; return; }
+  headbox.hidden = false;
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 360;
   const sw = stage.clientWidth, sh = stage.clientHeight;
   const s = Math.min(sw / vw, sh / vh);
-  return { x:(sw - vw * s) / 2, y:(sh - vh * s) / 2, w:vw * s, h:vh * s };
+  const r = { x:(sw - vw * s) / 2, y:(sh - vh * s) / 2, w:vw * s, h:vh * s };
+  headbox.style.left = (r.x + boxSm.x * r.w) + 'px';
+  headbox.style.top = (r.y + boxSm.y * r.h) + 'px';
+  headbox.style.width = (boxSm.w * r.w) + 'px';
+  headbox.style.height = (boxSm.h * r.h) + 'px';
 }
 
-function drawBox(x, y, w, h, color, label){
-  ctx.save();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = color;
-  ctx.strokeRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
+window.addEventListener('resize', positionBox);
 
-  /* coins épais */
-  const k = Math.min(20, w / 3, h / 3);
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(x, y + k); ctx.lineTo(x, y); ctx.lineTo(x + k, y);
-  ctx.moveTo(x + w - k, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + k);
-  ctx.moveTo(x + w, y + h - k); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - k, y + h);
-  ctx.moveTo(x + k, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - k);
-  ctx.stroke();
-
-  /* étiquette */
-  ctx.font = '500 11px Roboto, "Segoe UI", sans-serif';
-  const tw = ctx.measureText(label).width;
-  const bh = 21;
-  const by = y - bh - 5 < 4 ? y + 6 : y - bh - 5;
-  ctx.fillStyle = color;
-  ctx.fillRect(x, by, tw + 18, bh);
-  ctx.fillStyle = '#141308';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, x + 9, by + bh / 2 + .5);
-  ctx.restore();
-}
-
-/* ===================== caméra + analyse ===================== */
-const PW = 320, PH = 240;
-const work  = document.createElement('canvas');
-work.width = PW; work.height = PH;
-const wctx = work.getContext('2d', { willReadFrequently:true });
-
-let detector = null, detecting = false, detectAt = 0;
-let tracked = null;              // hitbox tête, coordonnées 0..1
-
-try{
-  if('FaceDetector' in window) detector = new FaceDetector({ fastMode:true, maxDetectedFaces:1 });
-}catch(err){ detector = null; }
-
-let stream = null;
-
+/* ===================== caméra ===================== */
 async function startCam(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     log('Caméra non disponible dans ce navigateur', 'bad');
     return;
   }
+
   const btn = $('#btn-cam');
+  const token = ++camToken;
   btn.textContent = 'Demande d’accès…';
   btn.disabled = true;
-  try{
-    stream = await navigator.mediaDevices.getUserMedia({
-      video:{ facingMode:'user', width:{ ideal:1280 }, height:{ ideal:720 } }, audio:false
-    });
-    video.srcObject = stream;
-    await video.play().catch(() => {});
-    mode = 'cam';
-    tracked = null;
-    document.body.classList.add('cam');
-    btn.disabled = false;
-    btn.textContent = 'Arrêter la caméra';
-    $('#sim-set').classList.add('off');
-    $('#cam-state').innerHTML = '<i class="dot ok"></i> Caméra réelle';
-    log('Caméra activée · analyse de la zone de tête', 'ok');
-  }catch(err){
+
+  const timer = setTimeout(() => {
+    if(token !== camToken) return;
+    camToken++;
     btn.disabled = false;
     btn.textContent = 'Activer la caméra';
-    log('Caméra refusée (' + (err.name || 'erreur') + ') · mode simulé', 'bad');
+    log('Pas de réponse de la caméra après ' + CAM_TIMEOUT / 1000 + ' s', 'bad');
+  }, CAM_TIMEOUT);
+
+  try{
+    const s = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:'user', width:{ ideal:1280 }, height:{ ideal:720 } }, audio:false
+    });
+    if(token !== camToken){ s.getTracks().forEach(t => t.stop()); return; }
+    clearTimeout(timer);
+    stream = s;
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+
+    camReady = true;
+    pick = null;
+    boxSm = null;
+    document.body.classList.add('cam');
+    stage.classList.add('live');
+    btn.disabled = false;
+    btn.textContent = 'Arrêter la caméra';
+    $('#cam-state').innerHTML = AI.ready
+      ? '<i class="dot ok"></i> Caméra réelle · modèle AI'
+      : '<i class="dot"></i> Caméra réelle';
+    log('Caméra activée · analyse AI', 'ok');
+    paintDetection();
+  }catch(err){
+    clearTimeout(timer);
+    if(token !== camToken) return;
+    btn.disabled = false;
+    btn.textContent = 'Activer la caméra';
+    log('Caméra refusée (' + (err.name || 'erreur') + ')', 'bad');
   }
 }
 
 function stopCam(){
   if(stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
   video.srcObject = null;
-  mode = 'sim';
+  camReady = false;
+  pick = null;
+  pickAt = 0;
+  verdict = null;
+  pendingCls = null; pendingN = 0;
+  scoreSm = null;
+  boxSm = null;
+  busy = false;
   document.body.classList.remove('cam');
+  stage.classList.remove('live');
+  $('#btn-cam').disabled = false;
   $('#btn-cam').textContent = 'Activer la caméra';
-  $('#sim-set').classList.remove('off');
-  $('#cam-state').innerHTML = '<i class="dot"></i> Simulation';
-  log('Caméra arrêtée · mode simulé', '');
+  $('#cam-state').innerHTML = AI.ready
+    ? '<i class="dot ok"></i> Modèle AI prêt'
+    : '<i class="dot"></i> Caméra arrêtée';
+  headbox.hidden = true;
+  paintDetection();
+  log('Caméra arrêtée', '');
 }
 
-/* part de pixels « casque » (jaune vif ou blanc) dans la partie haute de la tête */
-function helmetRatio(box){
-  const x = clamp(Math.round(box.x), 0, PW - 4);
-  const y = clamp(Math.round(box.y), 0, PH - 4);
-  const w = Math.min(PW - x, Math.round(box.w));
-  const h = Math.min(PH - y, Math.round(box.h * 0.75));
-  if(w < 6 || h < 6) return 0;
-
-  const data = wctx.getImageData(x, y, w, h).data;
-  let n = 0, hit = 0;
-
-  for(let i = 0; i < data.length; i += 16){
-    const r = data[i], g = data[i + 1], b = data[i + 2];
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-    const v = mx / 255;
-    const s = mx ? (mx - mn) / mx : 0;
-    let hue = 0;
-    if(mx !== mn){
-      if(mx === r) hue = 60 * (((g - b) / (mx - mn)) % 6);
-      else if(mx === g) hue = 60 * ((b - r) / (mx - mn) + 2);
-      else hue = 60 * ((r - g) / (mx - mn) + 4);
-    }
-    if(hue < 0) hue += 360;
-    const yellow = hue >= 32 && hue <= 72 && s > 0.35 && v > 0.35;
-    const white  = s < 0.16 && v > 0.80;
-    n++;
-    if(yellow || white) hit++;
-  }
-  return n ? hit / n : 0;
-}
-
-function analyseCamera(){
-  if(!video.videoWidth) return;
-  wctx.drawImage(video, 0, 0, PW, PH);
-
-  const t = performance.now();
-  if(detector && !detecting && t - detectAt > 220){
-    detecting = true;
-    detectAt = t;
-    detector.detect(video).then(faces => {
-      detecting = false;
-      if(!faces || !faces.length) return;
-      const bx = faces[0].boundingBox;
-      const fw = bx.width / video.videoWidth, fh = bx.height / video.videoHeight;
-      const fx = bx.x / video.videoWidth, fy = bx.y / video.videoHeight;
-      /* la zone de tête monte au-dessus du visage pour couvrir le casque */
-      tracked = {
-        x: clamp(fx - fw * 0.20, 0, 0.94),
-        y: clamp(fy - fh * 0.78, 0, 0.94),
-        w: clamp(fw * 1.40, 0.06, 1),
-        h: clamp(fh * 0.98, 0.06, 1)
-      };
-      faceState = 'yes';
-    }).catch(() => { detector = null; detecting = false; faceState = 'na'; });
-  }
-
-  if(!tracked){
-    tracked = { x:0.32, y:0.10, w:0.36, h:0.32 };
-    faceState = detector ? 'no' : 'na';
-  }
-
-  lastRatio = helmetRatio({ x:tracked.x * PW, y:tracked.y * PH, w:tracked.w * PW, h:tracked.h * PH });
-  helmet = lastRatio >= thr;
-  confidence = clamp(0.55 + Math.abs(lastRatio - thr) * 3.2, 0.05, 0.99);
-
-  const r = fitRect(video.videoWidth, video.videoHeight);
-  const box = {
-    x: r.x + tracked.x * r.w,
-    y: r.y + tracked.y * r.h,
-    w: tracked.w * r.w,
-    h: tracked.h * r.h
-  };
-  const label = (helmet ? 'Casque' : 'Sans casque') + ' · ' + Math.round(confidence * 100) + ' %';
-  drawBox(box.x, box.y, box.w, box.h, helmet ? '#8FDA9C' : '#FFB4AB', label);
-}
-
-function analyseSim(){
-  const s = stage.getBoundingClientRect();
-  const h = simHead.getBoundingClientRect();
-
-  lastRatio = simHelmet ? 0.62 : 0.03;
-  helmet = lastRatio >= thr;
-  confidence = clamp(0.55 + Math.abs(lastRatio - thr) * 0.6, 0.05, 0.97);
-  faceState = 'yes';
-
-  const label = (helmet ? 'Casque' : 'Sans casque') + ' · ' + Math.round(confidence * 100) + ' %';
-  drawBox(h.left - s.left, h.top - s.top, h.width, h.height,
-    helmet ? '#8FDA9C' : '#FFB4AB', label);
-}
-
-/* ===================== interface détection ===================== */
+/* ===================== interface ===================== */
 function paintDetection(){
-  const ok = helmet;
   const v = $('#verdict');
+  const d = $('#d-verdict');
+  const st = $('#d-state');
+  const m = $('#d-meter');
+
+  if(!camReady || verdict === null || !boxSm){
+    v.textContent = '—';
+    v.className = 'verdict';
+    d.textContent = '—';
+    d.className = 'big';
+    st.textContent = '—';
+    st.className = 'chipc';
+    m.style.width = '0';
+    m.className = '';
+    $('#d-margin').textContent = '—';
+    $('#d-ratio').textContent = '—';
+    $('#d-note').textContent = !AI.ready
+      ? 'Le modèle AI se charge. Il reste sur cette machine (aucune image envoyée).'
+      : camReady
+        ? 'Rien à l’image. Placez votre tête face à la caméra.'
+        : 'Activez la caméra pour lancer la détection.';
+    stage.classList.remove('bad');
+    headbox.hidden = true;
+    return;
+  }
+
+  const ok = verdict;
+
   v.textContent = ok ? 'Casque détecté' : 'Pas de casque';
   v.className = 'verdict ' + (ok ? 'ok' : 'bad');
-  stage.classList.toggle('bad', !ok);
 
-  const d = $('#d-verdict');
   d.textContent = ok ? 'Casque' : 'Sans casque';
   d.className = 'big ' + (ok ? 'ok' : 'bad');
 
-  const st = $('#d-state');
   st.textContent = ok ? 'Conforme' : 'Alerte';
   st.className = 'chipc ' + (ok ? 'ok' : 'bad');
 
-  $('#d-face').textContent = faceState === 'na' ? 'Détecteur absent' : faceState === 'yes' ? 'Oui' : 'Non';
-  $('#d-conf').textContent = Math.round(confidence * 100) + ' %';
-  $('#d-ratio').textContent = Math.round(lastRatio * 100) + ' %';
+  hbLabel.textContent = ok ? 'Casque' : 'Sans casque';
+  headbox.classList.toggle('bad', !ok);
 
-  const m = $('#d-meter');
-  m.style.width = Math.min(100, lastRatio * 130) + '%';
+  $('#d-note').textContent = 'Modèle AI local (YOLO11n). Il reconnaît le casque, même sombre : la couleur n’est pas utilisée.';
+  $('#d-margin').textContent = pick ? pick.name : '—';
+  $('#d-ratio').textContent = Math.round((scoreSm || 0) * 100) + ' %';
+  m.style.width = Math.min(100, (scoreSm || 0) * 130) + '%';
   m.className = ok ? '' : 'bad';
+  stage.classList.toggle('bad', !ok);
+}
 
-  $('#d-note').textContent = mode === 'cam'
-    ? 'Mesure réelle par couleur sur la zone de tête. Le seuil se règle ou se calibre.'
-    : 'Scène simulée : la hitbox suit la silhouette et le résultat suit la scène choisie.';
+/* ===================== analyse ===================== */
+function headFrom(d){
+  /* une « personne » est un corps : on cadre le haut, là où est la tête */
+  if(d.i === 5) return { x:d.x, y:d.y, w:d.w, h:d.h * 0.38, score:d.score, name:d.name, i:d.i };
+  return d;
+}
+
+function applyDetections(list, now){
+  const cands = list.filter(d => d.i === 0 || d.i === 2 || d.i === 5);
+  const best = cands.find(d => d.i === 0 || d.i === 2) || cands[0];
+
+  if(!best){
+    if(now - pickAt > HOLD){
+      pick = null; verdict = null; scoreSm = null; boxSm = null;
+      paintDetection();
+    }
+    return;
+  }
+
+  pickAt = now;
+  pick = best;
+
+  const b = headFrom(best);
+  boxSm = boxSm
+    ? { x:mix(boxSm.x, b.x, 0.45), y:mix(boxSm.y, b.y, 0.45), w:mix(boxSm.w, b.w, 0.45), h:mix(boxSm.h, b.h, 0.45) }
+    : { x:b.x, y:b.y, w:b.w, h:b.h };
+
+  scoreSm = scoreSm === null ? best.score : mix(scoreSm, best.score, 0.45);
+
+  /* le verdict ne change qu'après deux analyses de suite dans le même sens */
+  const cls = best.i === 0 ? 'ok' : 'bad';
+  if(verdict === null){
+    verdict = cls === 'ok';
+  }else if((cls === 'ok') !== verdict){
+    if(pendingCls === cls) pendingN++;
+    else { pendingCls = cls; pendingN = 1; }
+    if(pendingN >= 2){ verdict = cls === 'ok'; pendingCls = null; pendingN = 0; }
+  }else{
+    pendingCls = null; pendingN = 0;
+  }
+
+  paintDetection();
+}
+
+function loop(ts){
+  requestAnimationFrame(loop);
+  if(ts - lastFrame < 100) return;
+  lastFrame = ts;
+
+  frames++;
+  if(ts - fpsT > 1000){
+    $('#fps').textContent = runs + ' im/s';
+    runs = 0;
+    fpsT = ts;
+  }
+
+  if(!camReady || video.readyState < 2) return;
+
+  positionBox();
+
+  const now = performance.now();
+  if(!AI.ready || busy || now - detectAt < DETECT_EVERY) return;
+
+  detectAt = now;
+  busy = true;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if(!vw || !vh){ busy = false; return; }
+
+  AI.detect(video, vw, vh, conf)
+    .then(list => {
+      busy = false;
+      if(!list) return;
+      runs++;
+      applyDetections(list, performance.now());
+    })
+    .catch(err => {
+      busy = false;
+      log('Erreur du modèle AI (' + (err && err.message || 'erreur') + ')', 'bad');
+    });
 }
 
 /* ===================== position ===================== */
@@ -375,56 +406,15 @@ function simulateMove(){
   step();
 }
 
-/* ===================== boucle ===================== */
-let lastFrame = 0;
-
-function loop(ts){
-  requestAnimationFrame(loop);
-  if(ts - lastFrame < 110) return;
-  lastFrame = ts;
-
-  frames++;
-  if(ts - fpsT > 1000){
-    $('#fps').textContent = frames + ' im/s';
-    frames = 0;
-    fpsT = ts;
-  }
-
-  sizeCanvas();
-  ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);
-
-  if(mode === 'cam' && video.readyState >= 2) analyseCamera();
-  else analyseSim();
-
-  paintDetection();
-}
-
 function clock(){
   $('#clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
 }
 
 /* ===================== liens ===================== */
-$('#btn-cam').onclick = () => { if(mode === 'cam') stopCam(); else startCam(); };
-$('#btn-sim').onclick = () => { if(mode === 'cam') stopCam(); else { log('Déjà en mode simulation', ''); } };
-
-$('#sim-set').addEventListener('click', e => {
-  const b = e.target.closest('[data-helmet]');
-  if(!b) return;
-  simHelmet = b.dataset.helmet === '1';
-  simHead.classList.toggle('off', !simHelmet);
-  $$('#sim-set button').forEach(x => x.classList.toggle('sel', x === b));
-  log('Scène : ' + (simHelmet ? 'avec casque' : 'sans casque'), '');
-});
-
-$('#btn-cal').onclick = () => {
-  thr = clamp(lastRatio + 0.08, 0.05, 0.9);
-  $('#thr').value = String(Math.round(thr * 100));
-  $('#d-thr').textContent = Math.round(thr * 100) + ' %';
-  log('Seuil calibré à ' + Math.round(thr * 100) + ' % d’après le fond mesuré', '');
-};
+$('#btn-cam').onclick = () => { if(camReady) stopCam(); else startCam(); };
 
 $('#thr').oninput = e => {
-  thr = Number(e.target.value) / 100;
+  conf = Number(e.target.value) / 100;
   $('#d-thr').textContent = e.target.value + ' %';
 };
 
@@ -449,11 +439,12 @@ $('#btn-clear').onclick = () => {
 };
 
 /* ===================== démarrage ===================== */
-sizeCanvas();
-paintGeo();
 renderLog();
+paintGeo();
+paintDetection();
 clock();
+loadModel();
 setInterval(clock, 15000);
 setInterval(paintGeo, 1000);
-log('Système de détection prêt · mode simulé', 'ok');
+log('Système prêt · activez la caméra', 'ok');
 requestAnimationFrame(loop);

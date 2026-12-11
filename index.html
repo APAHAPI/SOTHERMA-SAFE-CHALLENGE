@@ -75,7 +75,7 @@
           <svg><use href="#i-pin"/></svg><span data-zone-name>Atelier embouteillage</span>
         </button>
         <span class="time-pill" data-clock>10:28</span>
-        <button class="icon-btn" id="btn-demo" aria-label="Mode démo"><svg><use href="#i-gear"/></svg></button>
+        <button class="icon-btn" id="btn-demo" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button>
       </div>
     </header>
 
@@ -313,9 +313,20 @@
 <div class="scrim" id="demo">
   <div class="sheet">
     <div class="sheet-head">
-      <h2 class="title-large">Mode démo</h2>
+      <h2 class="title-large">Réglages</h2>
       <button class="icon-btn" id="demo-close" aria-label="Fermer"><svg><use href="#i-x"/></svg></button>
     </div>
+
+    <a class="setting" href="camera/index.html">
+      <span class="setting-ico"><svg><use href="#i-camera"/></svg></span>
+      <span class="setting-body">
+        <b>Calibration caméra</b>
+        <span>Détection du casque en direct · page séparée</span>
+      </span>
+      <svg class="setting-go"><use href="#i-arrow"/></svg>
+    </a>
+
+    <p class="eyebrow demo-head">Mode démo</p>
     <p class="eyebrow">Zone de la tablette</p>
     <div class="opts" id="demo-zones"></div>
     <p class="eyebrow">Résultat caméra</p>
@@ -324,7 +335,6 @@
       <button data-cam="fail">Non conforme</button>
     </div>
     <button class="link" id="demo-reset">Réinitialiser les données de démo</button>
-    <a class="link demo-link" href="camera/index.html">Système caméra · casque et zone (page séparée)</a>
   </div>
 </div>
 
