@@ -92,6 +92,52 @@ const MODULES = {
   }
 };
 
+/* rappels du jour : une phrase par jour, choisie selon la zone */
+const TIPS = [
+  { theme:'Réflexe EPI', zones:null,
+    text:'Casque, gilet, chaussures : trois secondes de contrôle avant de franchir la porte de zone.',
+    why:'Un EPI oublié se voit au contrôle. Un EPI mal fixé ne se voit pas : vérifiez la jugulaire et le scratch du gilet avant d’entrer.' },
+  { theme:'Signaler', zones:null,
+    text:'Un risque signalé vaut mieux qu’un accident évité par chance.',
+    why:'Signaler n’est pas dénoncer. Le signalement ferme la boucle : la zone est corrigée et le responsable HSE suit l’action.' },
+  { theme:'Sol mouillé', zones:['emb'],
+    text:'Une flaque près de la remplisseuse ne se voit pas sous les bacs. Signalez-la avant la prochaine équipe.',
+    why:'La chute sur sol mouillé est la première cause d’accident dans l’atelier. Un signalement de 30 secondes évite des semaines d’arrêt.' },
+  { theme:'Machine', zones:['emb'],
+    text:'Un convoyeur à l’arrêt peut redémarrer à distance. Ne l’enjambez jamais, même pour deux secondes.',
+    why:'La ligne repart depuis la salle de commande, sans voir la zone. Le passage se fait par la porte prévue, jamais par-dessus le tapis.' },
+  { theme:'Bruit', zones:['emb'],
+    text:'Le bruit de la ligne fatigue sans faire mal. Mettez les bouchons avant d’entrer, pas après.',
+    why:'Une exposition forte et courte suffit à abîmer l’audition. Les protections auditives se mettent à la porte de la zone.' },
+  { theme:'Chariot', zones:['exp'],
+    text:'Regardez les yeux du conducteur de chariot. S’il ne vous regarde pas, il ne vous voit pas.',
+    why:'Le chariot s’arrête en quelques mètres seulement. Le contact visuel vaut mieux qu’un coup de klaxon.' },
+  { theme:'Chute d’objets', zones:['exp'],
+    text:'Rien ne se pose au-dessus d’un passage : la palette qui a l’air stable est souvent celle qui tombe.',
+    why:'Les charges se rangent au sol ou dans les racks, jamais contre un mur ou sur un transpalette en attente.' },
+  { theme:'Visibilité', zones:['exp'],
+    text:'Un gilet sale ne renvoie plus la lumière. Échangez-le au magasin dès qu’il est taché.',
+    why:'Le gilet réfléchissant rend visible à 100 m. Une fois taché ou déchiré, il ne renvoie plus la lumière des phares.' },
+  { theme:'Froid', zones:['fro'],
+    text:'Pas plus de 20 minutes d’affilée en chambre négative. Sortez, réchauffez vos mains, puis revenez.',
+    why:'Le corps perd de la chaleur plus vite qu’il n’en produit. Les mains engourdies lâchent les charges sans prévenir.' },
+  { theme:'Sol gelé', zones:['fro'],
+    text:'Au froid, les semelles durcissent et glissent. Pas courts, mains libres, appuis à plat.',
+    why:'La glissade est la première cause de chute en chambre froide. On marche en petits pas et on garde une main libre pour l’appui.' },
+  { theme:'Gants', zones:['fro'],
+    text:'Un gant humide colle au métal froid. Changez-le avant de toucher les chariots.',
+    why:'L’humidité dans le gant accélère le froid et provoque des gelures. Une paire de rechange est disponible au sas.' },
+  { theme:'Consignation', zones:['mnt'],
+    text:'Avant d’ouvrir une armoire : couper, consigner, vérifier l’absence de tension.',
+    why:'Une machine peut être réalimentée par un autre poste. Le cadenas personnel est la seule preuve que personne ne la remettra sous tension.' },
+  { theme:'Projections', zones:['mnt'],
+    text:'Les lunettes se portent avant de nettoyer, pas après la première projection.',
+    why:'Les éclats vont vite et ne préviennent pas. Les lunettes de zone se portent par-dessus les lunettes de vue.' },
+  { theme:'Câble', zones:['mnt'],
+    text:'Un câble dénudé se signale même s’il fonctionne encore.',
+    why:'Un câble abîmé chauffe puis lâche. Le signalement est immédiat, la réparation attend le service maintenance.' }
+];
+
 /* ===================== état ===================== */
 const KEY = 'sotherma-safe-v1';
 
@@ -101,6 +147,8 @@ function seed(){
     cam:'ok',
     worker:null,
     streak:0,
+    tips:{},
+    aware:true,
     stats:{ checks:41, conform:36 },
     zoneConf:{ emb:88, exp:94, fro:76, mnt:82 },
     scores:{
@@ -157,12 +205,84 @@ function esc(s){
   return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 }
 
-function toast(msg){
-  const el = $('#toast');
-  el.textContent = msg;
-  el.classList.add('on');
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove('on'), 2400);
+/* notification en haut à droite : glisse depuis le bord, barre de temps,
+   disparaît seule ; un clic la réduit puis la fait sortir vers la droite */
+const NOTE_MS = 3800;
+/* une phrase de sensibilisation reste plus longtemps à l’écran */
+const NOTE_LIFE = { aware: 8000 };
+const NOTE_ICON = { info:'i-bell', ok:'i-check', warn:'i-alert', aware:'i-shield' };
+
+function toast(msg, tone = 'info', ms){
+  const box = $('#toasts');
+  if(!box) return;
+  while(box.children.length >= 3) box.lastElementChild.remove();
+
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'note ' + tone;
+  el.innerHTML =
+    `<span class="note-ico"><svg><use href="#${NOTE_ICON[tone] || NOTE_ICON.info}"/></svg></span>` +
+    `<span class="note-text">${esc(msg)}</span>` +
+    `<span class="note-bar"><i></i></span>`;
+
+  const life = ms || NOTE_LIFE[tone] || NOTE_MS;
+  el.querySelector('.note-bar i').style.animationDuration = life + 'ms';
+
+  box.prepend(el);
+  el._timer = setTimeout(() => dismissNote(el), life);
+  el.onclick = () => {
+    clearTimeout(el._timer);
+    el.classList.add('shrink');
+    setTimeout(() => dismissNote(el), 150);
+  };
+}
+
+function dismissNote(el){
+  if(!el.isConnected || el.classList.contains('out')) return;
+  clearTimeout(el._timer);
+  el.classList.add('out');
+  setTimeout(() => el.remove(), 340);
+}
+
+/* messages de sensibilisation, tirés au hasard pendant la journée */
+const AWARENESS = [
+  'Le réflexe qui sauve : regarder avant de franchir une porte de zone.',
+  'Une zone propre est une zone sûre. Rangez un outil avant de partir.',
+  'Signaler n’est pas dénoncer : c’est protéger la personne qui vient après vous.',
+  'Boire de l’eau toutes les heures évite la fatigue de fin de poste.',
+  'Mains libres, pas courts : la règle en zone humide.',
+  'Un collègue distrait ? Parlez-lui avant qu’il ne se blesse.',
+  'Le gilet se vérifie en trois secondes : fermé, propre, réfléchissant.',
+  'La précipitation de fin de poste cause plus d’accidents que la machine.',
+  'Cinq minutes de rangement évitent une chute.',
+  'L’entraide entre collègues est la meilleure des protections.',
+  'Un casque choqué se remplace, même s’il paraît intact.',
+  'Le dernier contrôle de la journée vaut autant que le premier.',
+  'Un bruit fort fatigue sans faire mal : protégez vos oreilles.',
+  'Personne ne connaît mieux votre poste que vous. Vos idées comptent.'
+];
+
+let awareLast = -1;
+function awarenessPing(){
+  let i = Math.floor(Math.random() * AWARENESS.length);
+  while(AWARENESS.length > 1 && i === awareLast) i = Math.floor(Math.random() * AWARENESS.length);
+  awareLast = i;
+  toast(AWARENESS[i], 'aware');
+}
+
+/* tirage automatique : seulement si l’option est active et sans feuille ouverte */
+function maybeAwareness(){
+  if(!state.aware) return false;
+  if(document.visibilityState !== 'visible' || $('.scrim.on')) return false;
+  awarenessPing();
+  return true;
+}
+
+function scheduleAwareness(){
+  setTimeout(() => {
+    maybeAwareness();
+    scheduleAwareness();
+  }, 30000 + Math.random() * 25000);
 }
 
 function addPoints(w, pts){
@@ -228,8 +348,99 @@ function tick(){
   $$('[data-date]').forEach(el => { el.textContent = date; });
 }
 
+/* ===================== rappel du jour ===================== */
+function dayKey(d = new Date()){
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+function tipOfDay(){
+  const d = new Date();
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  const pool = TIPS.filter(t => !t.zones || t.zones.includes(state.zone));
+  return pool[day % pool.length];
+}
+
+function weekStrip(){
+  const out = [];
+  for(let i = 6; i >= 0; i--){
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    out.push({
+      l: d.toLocaleDateString('fr-FR', { weekday:'narrow' }),
+      read: !!state.tips[dayKey(d)],
+      today: i === 0
+    });
+  }
+  return out;
+}
+
+/* jours lus d’affilée, en comptant la veille si aujourd’hui n’est pas encore lu */
+function tipStreak(){
+  let n = 0;
+  const d = new Date();
+  if(!state.tips[dayKey(d)]) d.setDate(d.getDate() - 1);
+  while(state.tips[dayKey(d)]){
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+function renderTip(){
+  const t = tipOfDay();
+  const read = state.tips[dayKey()];
+  $('#tip-kicker').textContent = t.theme;
+  $('#tip-line').textContent = t.text;
+  const st = $('#tip-state');
+  st.textContent = read ? 'Lu' : 'Lire';
+  st.classList.toggle('read', !!read);
+}
+
+function openTip(){
+  const t = tipOfDay();
+  const read = state.tips[dayKey()];
+  const n = tipStreak();
+
+  $('#tip-date').textContent =
+    new Date().toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' }) +
+    ' · ' + currentZone().name;
+  $('#tip-theme').textContent = t.theme;
+  $('#tip-text').textContent = t.text;
+  $('#tip-why').textContent = t.why;
+  $('#tip-streak').textContent = n ? 'Série : ' + n + ' jour' + (n > 1 ? 's' : '') : 'Pas encore de série';
+  $('#tip-week').innerHTML = weekStrip().map(d =>
+    `<span class="wd${d.read ? ' read' : ''}${d.today ? ' today' : ''}"><i></i><b>${esc(d.l)}</b></span>`).join('');
+
+  const b = $('#tip-read');
+  if(read){
+    b.textContent = 'Lu aujourd’hui à ' + read;
+    b.disabled = true;
+  }else{
+    b.textContent = 'J’ai lu le rappel';
+    b.disabled = false;
+  }
+  $('#tip').classList.add('on');
+}
+
+function closeTip(){
+  $('#tip').classList.remove('on');
+}
+
+function markTipRead(){
+  const k = dayKey();
+  if(state.tips[k]) return;
+  state.tips[k] = nowTime();
+  save();
+  renderTip();
+  openTip();
+  const n = tipStreak();
+  toast('Rappel lu · série de ' + n + ' jour' + (n > 1 ? 's' : ''), 'ok');
+}
+
 /* ===================== accueil ===================== */
 function renderIdle(){
+  renderTip();
   syncZone();
   const open = state.reports.filter(r => r.status !== 'Traité').length;
   $('#kpi-inline').textContent =
@@ -423,7 +634,7 @@ function selectSev(id){
 }
 
 function sendReport(){
-  if(!pick.cat){ toast('Choisissez d’abord un type de risque'); return; }
+  if(!pick.cat){ toast('Choisissez d’abord un type de risque', 'warn'); return; }
 
   const cat = CATS.find(c => c.id === pick.cat).n;
   const z = currentZone();
@@ -520,7 +731,7 @@ function renderQuiz(){
 function submitQuiz(){
   if(!formState) return;
   const qs = formState.module.quiz;
-  if(qs.some((q, i) => formState.answers[i] == null)){ toast('Répondez à toutes les questions'); return; }
+  if(qs.some((q, i) => formState.answers[i] == null)){ toast('Répondez à toutes les questions', 'warn'); return; }
 
   const ok = qs.reduce((n, q, i) => n + (formState.answers[i] === q.ok ? 1 : 0), 0);
   const pass = ok >= Math.ceil(qs.length * 0.66);
@@ -571,7 +782,7 @@ function markDone(id, reopen){
   save();
   renderDash();
   renderIdle();
-  toast(reopen ? 'Signalement ' + id + ' rouvert' : 'Signalement ' + id + ' traité · boucle fermée');
+  toast(reopen ? 'Signalement ' + id + ' rouvert' : 'Signalement ' + id + ' traité · boucle fermée', 'ok');
 }
 
 function renderDash(){
@@ -582,7 +793,8 @@ function renderDash(){
     { v:state.stats.checks, l:'Contrôles' },
     { v:conformRate() + ' %', l:'Conformité' },
     { v:open, l:'Signalements ouverts' },
-    { v:formed + ' / ' + PEOPLE.length, l:'Formations validées' }
+    { v:formed + ' / ' + PEOPLE.length, l:'Formations validées' },
+    { v:weekStrip().filter(d => d.read).length + ' / 7', l:'Rappels du jour lus' }
   ].map(k => `<div class="kpi"><div class="v">${k.v}</div><div class="l">${k.l}</div></div>`).join('');
 
   const cls = { 'À traiter':'open', 'En cours':'work', 'Traité':'done' };
@@ -650,6 +862,7 @@ function renderDash(){
 
 /* ===================== mode démo ===================== */
 function renderDemo(){
+  $('#set-aware').setAttribute('aria-checked', state.aware ? 'true' : 'false');
   $('#demo-zones').innerHTML = ZONES.map(z =>
     `<button data-zone="${z.id}" class="${z.id === state.zone ? 'sel' : ''}">${esc(z.name)}</button>`).join('');
   $$('#demo-cam button').forEach(b =>
@@ -666,7 +879,7 @@ function closeDemo(){
 }
 
 /* ===================== ondes Material (ripple) ===================== */
-const RIPPLE_TARGETS = '.btn,.action-card,.person,.cat,.sev button,.chip,.icon-btn,.text-btn,.link,.opts button';
+const RIPPLE_TARGETS = '.btn,.action-card,.tip-card,.person,.cat,.sev button,.chip,.icon-btn,.text-btn,.link,.opts button';
 
 function ripple(e){
   const el = e.target.closest(RIPPLE_TARGETS);
@@ -686,6 +899,10 @@ function ripple(e){
 function wire(){
   $('#btn-start').onclick  = () => { go('checkin'); renderPeople(); };
   $('#btn-report').onclick = () => go('report');
+  $('#btn-tip').onclick    = openTip;
+  $('#tip-close').onclick  = closeTip;
+  $('#tip-read').onclick   = markTipRead;
+  $('#tip').addEventListener('click', e => { if(e.target.id === 'tip') closeTip(); });
   $('#btn-dash').onclick   = () => go('dash');
   $('#btn-form').onclick   = () => openForm(state.worker && state.worker.id);
 
@@ -743,6 +960,17 @@ function wire(){
   $('#btn-demo').onclick  = openDemo;
   $('#demo-close').onclick = closeDemo;
 
+  $('#set-aware').onclick = () => {
+    state.aware = !state.aware;
+    save();
+    renderDemo();
+    toast(state.aware
+      ? 'Messages de sensibilisation activés'
+      : 'Messages de sensibilisation coupés', state.aware ? 'ok' : 'info');
+  };
+
+  $('#fire-aware').onclick = () => awarenessPing();
+
   $('#demo-zones').addEventListener('click', e => {
     const b = e.target.closest('[data-zone]');
     if(!b) return;
@@ -766,6 +994,7 @@ function wire(){
     state = seed();
     save();
     closeDemo();
+    closeTip();
     go('idle');
     toast('Données de démo réinitialisées');
   };
@@ -775,7 +1004,7 @@ function wire(){
   });
 
   document.addEventListener('keydown', e => {
-    if(e.key === 'Escape') closeDemo();
+    if(e.key === 'Escape'){ closeDemo(); closeTip(); }
   });
 
   /* activité = on repousse le retour automatique */
@@ -805,3 +1034,4 @@ go('idle');
 tick();
 setInterval(tick, 15000);
 keepAwake();
+scheduleAwareness();

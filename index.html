@@ -42,6 +42,10 @@
     <circle cx="12" cy="12" r="3"/>
     <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 20.9 11a2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.5 1z"/>
   </symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/>
+    <path d="M13.7 20a2 2 0 0 1-3.4 0"/>
+  </symbol>
   <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
   </symbol>
@@ -104,6 +108,15 @@
             <span class="action-sub">Photo, zone et gravité en 2 touches</span>
           </span>
           <span class="action-go"><svg><use href="#i-arrow"/></svg></span>
+        </button>
+
+        <button class="tip-card" id="btn-tip">
+          <span class="tip-ico"><svg><use href="#i-bolt"/></svg></span>
+          <span class="tip-main">
+            <span class="tip-kicker">Rappel du jour · <span id="tip-kicker">—</span></span>
+            <span class="tip-line" id="tip-line">—</span>
+          </span>
+          <span class="tip-state" id="tip-state">Lire</span>
         </button>
       </section>
 
@@ -310,6 +323,31 @@
 
 </div>
 
+<div class="scrim" id="tip">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 class="title-large">Rappel du jour</h2>
+      <button class="icon-btn" id="tip-close" aria-label="Fermer"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <p class="eyebrow" id="tip-date">—</p>
+    <div class="tip-full">
+      <span class="tip-ico"><svg><use href="#i-bolt"/></svg></span>
+      <div>
+        <h3 id="tip-theme">—</h3>
+        <p class="body-text" id="tip-text">—</p>
+      </div>
+    </div>
+    <div class="tip-why" id="tip-why"></div>
+    <div class="tip-week-head">
+      <p class="eyebrow">Cette semaine</p>
+      <span class="tip-streak" id="tip-streak">—</span>
+    </div>
+    <div class="week" id="tip-week"></div>
+    <button class="btn btn-primary wide" id="tip-read">J’ai lu le rappel</button>
+    <p class="body-text small">Un rappel par jour, au début du poste. Aucun contrôle, aucune note.</p>
+  </div>
+</div>
+
 <div class="scrim" id="demo">
   <div class="sheet">
     <div class="sheet-head">
@@ -326,6 +364,15 @@
       <svg class="setting-go"><use href="#i-arrow"/></svg>
     </a>
 
+    <div class="set-row">
+      <span class="set-body">
+        <b>Messages de sensibilisation</b>
+        <span>Un message au hasard pendant la journée</span>
+      </span>
+      <button class="switch" id="set-aware" role="switch" aria-checked="true" aria-label="Messages de sensibilisation"><i></i></button>
+    </div>
+    <button class="link set-fire" id="fire-aware">Afficher un message maintenant</button>
+
     <p class="eyebrow demo-head">Mode démo</p>
     <p class="eyebrow">Zone de la tablette</p>
     <div class="opts" id="demo-zones"></div>
@@ -338,7 +385,7 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
 <script src="app.js"></script>
 </body>
